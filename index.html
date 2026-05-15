@@ -270,7 +270,6 @@
 
   // 拖曳狀態
   let draggingEl = null;
-  let draggingPieceIndex = null;
   let offsetX = 0;
   let offsetY = 0;
   let originalParent = null;
@@ -405,8 +404,6 @@
     }
 
     draggingEl = e.currentTarget;
-    draggingPieceIndex = parseInt(draggingEl.dataset.pieceIndex);
-
     originalParent = draggingEl.parentElement;
 
     const rect = draggingEl.getBoundingClientRect();
@@ -414,21 +411,19 @@
     offsetY = e.clientY - rect.top;
 
     draggingEl.classList.add("dragging");
-
     draggingEl.style.width = rect.width + "px";
     draggingEl.style.height = rect.height + "px";
 
     document.body.appendChild(draggingEl);
-
     moveDragging(e.clientX, e.clientY);
 
-    draggingEl.setPointerCapture(e.pointerId);
-    draggingEl.addEventListener("pointermove", onPointerMove);
-    draggingEl.addEventListener("pointerup", onPointerUp);
-    draggingEl.addEventListener("pointercancel", onPointerUp);
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", onPointerUp);
   }
 
   function onPointerMove(e) {
+    if (!draggingEl) return;
     moveDragging(e.clientX, e.clientY);
   }
 
@@ -440,30 +435,22 @@
   function onPointerUp(e) {
     if (!draggingEl) return;
 
-    draggingEl.releasePointerCapture(e.pointerId);
-
-    draggingEl.removeEventListener("pointermove", onPointerMove);
-    draggingEl.removeEventListener("pointerup", onPointerUp);
-    draggingEl.removeEventListener("pointercancel", onPointerUp);
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerUp);
+    document.removeEventListener("pointercancel", onPointerUp);
 
     draggingEl.classList.remove("dragging");
 
-    // 判斷放到哪裡
     const dropTarget = document.elementFromPoint(e.clientX, e.clientY);
 
     let targetCell = dropTarget ? dropTarget.closest(".cell") : null;
     let targetPiecesArea = dropTarget ? dropTarget.closest("#pieces-container") : null;
 
-    // 1) 放到拼圖格子
     if (targetCell && !targetCell.classList.contains("fixed")) {
       placeIntoCell(targetCell, draggingEl);
-    }
-    // 2) 放回碎片區
-    else if (targetPiecesArea) {
+    } else if (targetPiecesArea) {
       placeIntoPiecesArea(draggingEl);
-    }
-    // 3) 放錯地方 -> 回原位
-    else {
+    } else {
       returnToOriginal(draggingEl);
     }
 
@@ -473,20 +460,17 @@
     draggingEl.style.height = "";
 
     draggingEl = null;
-    draggingPieceIndex = null;
     originalParent = null;
 
     checkWin();
   }
 
   function placeIntoCell(cell, pieceEl) {
-    // 如果 cell 已有拼圖，先把那片移回碎片區
     const existing = cell.querySelector(".piece");
     if (existing) {
       placeIntoPiecesArea(existing);
     }
 
-    // 放進 cell，改成格子尺寸piece
     pieceEl.className = "piece";
     cell.appendChild(pieceEl);
   }
@@ -497,7 +481,6 @@
   }
 
   function returnToOriginal(pieceEl) {
-    // 回到原本位置
     if (originalParent) {
       originalParent.appendChild(pieceEl);
     } else {
@@ -526,10 +509,13 @@
 
     if (correctCount === 9) {
       gameFinished = true;
-      clearInterval(countdownInterval);
-      countdownInterval = null;
 
-      hintImage.style.display = "none;
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+
+      hintImage.style.display = "none";
       modal.style.display = "flex";
     }
   }
